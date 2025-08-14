@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="pageTitle">كورة في الوقت - جدول المباريات</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&amp;display=swap" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: #e0f2fe;
+        }
+        .container {
+            max-width: 700px;
+        }
+        .nav-button {
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+        }
+        .nav-button.active {
+            background-color: #3b82f6 !important;
+            color: white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            transform: scale(1.05);
+        }
+        .nav-button:hover:not(.active) {
+            background-color: #dbeafe;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: #3b82f6;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .favorite-match {
+            border: 3px solid #fcd34d !important;
+            background-color: #fffbeb !important;
+        }
+        .team-logo {
+            width: 6rem; /* 96px */
+            height: 6rem; /* 96px */
+            border-radius: 50%;
+            object-fit: contain;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            cursor: pointer;
+        }
+        .team-logo-lg {
+            width: 8rem; /* 128px */
+            height: 8rem; /* 128px */
+            border-radius: 50%;
+            object-fit: contain;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .match-card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+            border-bottom: 2px solid #e5e7eb;
+            cursor: pointer;
+        }
+        .match-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+        .match-info-center {
+            text-align: center;
+        }
+        .match-time {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #3b82f6;
+        }
+        .competition-name {
+            font-size: 1rem;
+            color: #6b7280;
+        }
+        /* Custom Modal for messages */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+            max-width: 400px;
+            text-align: center;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .back-button {
+            transition: transform 0.2s ease-in-out;
+        }
+        .back-button:hover {
+            transform: translateX(5px);
+        }
+        .generate-button {
+            transition: background-color 0.2s ease-in-out, transform 0.2s ease-in-out;
+        }
+        .generate-button:hover {
+            background-color: #2563eb;
+            transform: translateY(-2px);
+        }
+        #aiDetailsContent, #aiMatchAnalysisContent {
+            min-height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+    <!-- Main Schedule View -->
+    <div id="scheduleView" class="container bg-white p-6 rounded-2xl shadow-xl w-full mx-auto">
+        <!-- Site Header with Logo and Name and Language Selector -->
+        <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center">
+                <i class="fas fa-futbol text-4xl text-blue-500 ml-3"></i>
+                <h1 class="text-3xl font-bold text-gray-800" data-i18n="appTitle">كورة في الوقت</h1>
+            </div>
+            <select id="languageSelector" class="p-2 rounded-full border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                <option value="ar">العربية</option>
+                <option value="en">English</option>
+            </select>
+        </div>
+        
+        <h2 class="text-2xl font-bold text-center text-gray-800 mb-6" data-i18n="scheduleTitle">جدول المباريات</h2>
+        
+        <!-- Day Navigation Buttons -->
+        <div class="flex justify-center gap-4 mb-6">
+            <button id="prevDay" class="nav-button bg-gray-100 text-gray-700 font-medium py-2 px-4 rounded-full" data-i18n="yesterdayMatches">
+                مباريات الأمس
+            </button>
+            <button id="currentDay" class="nav-button bg-blue-500 text-white font-medium py-2 px-4 rounded-full active" data-i18n="todayMatches">
+                مباريات اليوم
+            </button>
+            <button id="nextDay" class="nav-button bg-gray-100 text-gray-700 font-medium py-2 px-4 rounded-full" data-i18n="tomorrowMatches">
+                مباريات الغد
+            </button>
+        </div>
+
+        <!-- Search, Filter, and Favorites -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+            <input type="text" id="searchInput" data-i18n-placeholder="searchPlaceholder" placeholder="ابحث عن فريق..." class="p-2 rounded-full border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-right">
+            
+            <select id="competitionFilter" class="p-2 rounded-full border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="" data-i18n="allCompetitions">جميع البطولات</option>
+                <!-- Competitions will be populated here by JavaScript -->
+            </select>
+
+            <input type="text" id="favoriteTeam" data-i18n-placeholder="favoriteTeamPlaceholder" placeholder="أدخل فريقك المفضل..." class="p-2 rounded-full border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 col-span-1 sm:col-span-2 lg:col-span-1 text-right">
+        </div>
+
+        <!-- Matches Cards Container -->
+        <div id="matchesContainer" class="flex flex-col gap-4">
+            <!-- Match cards will be added here by JavaScript -->
+        </div>
+    </div>
+
+    <!-- Match Details View (Initially Hidden) -->
+    <div id="detailsView" class="container bg-white p-6 rounded-2xl shadow-xl w-full mx-auto hidden">
+        <!-- Back Button -->
+        <button id="backButtonFromMatch" class="back-button text-gray-500 hover:text-blue-500 text-lg font-bold mb-6 flex items-center">
+            <i class="fas fa-arrow-right ml-2"></i> <span data-i18n="backButton">العودة</span>
+        </button>
+
+        <!-- Match Details Header -->
+        <div class="text-center mb-8">
+            <h2 id="detailsCompetitionName" class="text-xl font-bold text-gray-800 mb-2"></h2>
+            <div id="detailsTeams" class="flex items-center justify-center gap-4">
+                <!-- Team logos and names will go here -->
+            </div>
+            <p id="detailsMatchStatus" class="mt-4 text-sm text-gray-500"></p>
+        </div>
+
+        <!-- New Generative AI Section for Match Analysis -->
+        <div class="mt-8 bg-blue-50 p-6 rounded-2xl shadow-inner text-center">
+            <h3 class="text-2xl font-bold text-blue-800 mb-4" data-i18n="aiMatchAnalysisTitle">تحليل المباراة بالذكاء الاصطناعي</h3>
+            <button id="generateMatchAnalysisBtn" class="generate-button bg-blue-500 text-white font-bold py-2 px-6 rounded-full shadow-lg" data-i18n="generateAnalysisButton">
+                إنشاء تحليل للمباراة
+            </button>
+            <div id="aiMatchAnalysisContent" class="mt-4 p-4 text-gray-700 bg-white rounded-lg shadow-md italic">
+                <p data-i18n="analysisPlaceholder">اضغط على الزر لإنشاء تحليل خيالي ومثير للمباراة.</p>
+            </div>
+        </div>
+
+        <!-- Details Sections -->
+        <div id="detailsContent">
+            <!-- Details will be populated here by JavaScript -->
+        </div>
+    </div>
+
+    <!-- Team Details View (Initially Hidden) -->
+    <div id="teamDetailsView" class="container bg-white p-6 rounded-2xl shadow-xl w-full mx-auto hidden">
+        <!-- Back Button -->
+        <button id="backButtonFromTeam" class="back-button text-gray-500 hover:text-blue-500 text-lg font-bold mb-6 flex items-center">
+            <i class="fas fa-arrow-right ml-2"></i> <span data-i18n="backButton">العودة</span>
+        </button>
+
+        <!-- Team Details Header -->
+        <div class="text-center mb-8">
+            <div id="teamDetailsHeader" class="flex flex-col items-center">
+                <!-- Team logo and name will be here -->
+            </div>
+            <p id="teamDetailsCountry" class="mt-4 text-sm text-gray-500"></p>
+        </div>
+
+        <!-- Team Details Content -->
+        <div id="teamDetailsContent" class="bg-gray-100 p-4 rounded-xl shadow-inner text-center">
+            <!-- Team details like stadium will be here -->
+        </div>
+        
+        <!-- Generative AI Section for Fun Fact -->
+        <div class="mt-8 bg-blue-50 p-6 rounded-2xl shadow-inner text-center">
+            <h3 class="text-2xl font-bold text-blue-800 mb-4" data-i18n="aiTeamFactTitle">حقيقة كروية فريدة</h3>
+            <button id="generateFunFactBtn" class="generate-button bg-blue-500 text-white font-bold py-2 px-6 rounded-full shadow-lg" data-i18n="generateFactButton">
+                إنشاء حقيقة ممتعة
+            </button>
+            <div id="aiDetailsContent" class="mt-4 p-4 text-gray-700 bg-white rounded-lg shadow-md italic">
+                <p data-i18n="factPlaceholder">اضغط على الزر لإنشاء حقيقة فريدة عن هذا الفريق.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Modal HTML -->
+    <div id="messageModal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 id="modalTitle" class="text-xl font-bold mb-4 text-gray-800"></h3>
+            <p id="modalMessage" class="text-gray-600 mb-6"></p>
+            <button id="closeModalBtn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-full transition-colors" data-i18n="okButton">
+                موافق
+            </button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Translation dictionary
+            const translations = {
+                ar: {
+                    pageTitle: 'كورة في الوقت - جدول المباريات',
+                    appTitle: 'كورة في الوقت',
+                    scheduleTitle: 'جدول المباريات',
+                    yesterdayMatches: 'مباريات الأمس',
+                    todayMatches: 'مباريات اليوم',
+                    tomorrowMatches: 'مباريات الغد',
+                    searchPlaceholder: 'ابحث عن فريق...',
+                    allCompetitions: 'جميع البطولات',
+                    favoriteTeamPlaceholder: 'أدخل فريقك المفضل...',
+                    backButton: 'العودة',
+                    aiMatchAnalysisTitle: 'تحليل المباراة بالذكاء الاصطناعي',
+                    generateAnalysisButton: 'إنشاء تحليل للمباراة',
+                    analysisPlaceholder: 'اضغط على الزر لإنشاء تحليل خيالي ومثير للمباراة.',
+                    aiTeamFactTitle: 'حقيقة كروية فريدة',
+                    generateFactButton: 'إنشاء حقيقة ممتعة',
+                    factPlaceholder: 'اضغط على الزر لإنشاء حقيقة فريدة عن هذا الفريق.',
+                    modalErrorTitle: 'خطأ في الاتصال',
+                    modalApiMissingTitle: 'مفتاح API مفقود!',
+                    modalApiMissingMessage: 'الرجاء إدخال مفتاح API الخاص بك لكي يعمل التطبيق. يمكنك الحصول عليه مجانًا من RapidAPI.',
+                    modalErrorMessage: 'عذراً، لا يمكن جلب المباريات حالياً. قد تكون هناك مشكلة في الشبكة أو مفتاح API.',
+                    modalFetchError: 'حدث خطأ أثناء جلب البيانات.',
+                    modalMatchDetailsError: 'حدث خطأ أثناء جلب تفاصيل المباراة.',
+                    modalNoDetails: 'لا توجد تفاصيل لهذه المباراة.',
+                    modalNoTeamDetails: 'لا توجد تفاصيل لهذا الفريق.',
+                    modalTeamFetchError: 'حدث خطأ أثناء جلب بيانات الفريق.',
+                    okButton: 'موافق',
+                    matchStatus: 'الحالة: ',
+                    referee: 'الحكم: ',
+                    venue: 'الملعب: ',
+                    unknown: 'غير محدد',
+                    noChannels: 'لا توجد قنوات ناقلة',
+                    channels: 'القنوات الناقلة',
+                    lineups: 'التشكيلة والمدربين',
+                    coach: 'المدرب:',
+                    starters: 'اللاعبون الأساسيون:',
+                    substitutes: 'الاحتياط:',
+                    noLineupInfo: 'لا توجد معلومات عن التشكيلة.',
+                    noMatches: 'لا توجد مباريات مطابقة للبحث أو الفلتر.',
+                    vs: 'ضد',
+                    country: 'الدولة:',
+                    stadiumInfo: 'معلومات الملعب:',
+                    stadiumName: 'الاسم:',
+                    stadiumCity: 'المدينة:',
+                    stadiumCapacity: 'السعة:',
+                    errorGenerating: 'عذراً، لم أتمكن من إنشاء النص الآن. حاول مجدداً.',
+                    apiError: 'حدث خطأ أثناء الاتصال بالذكاء الاصطناعي. الرجاء التحقق من اتصالك بالإنترنت.',
+                    apiAuthError: 'خطأ في مفتاح API. الرجاء التأكد من صحة المفتاح.'
+                },
+                en: {
+                    pageTitle: 'Kora Alwaqt - Football Schedule',
+                    appTitle: 'Kora Alwaqt',
+                    scheduleTitle: 'Match Schedule',
+                    yesterdayMatches: 'Yesterday\'s Matches',
+                    todayMatches: 'Today\'s Matches',
+                    tomorrowMatches: 'Tomorrow\'s Matches',
+                    searchPlaceholder: 'Search for a team...',
+                    allCompetitions: 'All Competitions',
+                    favoriteTeamPlaceholder: 'Enter your favorite team...',
+                    backButton: 'Back',
+                    aiMatchAnalysisTitle: 'AI Match Analysis',
+                    generateAnalysisButton: 'Generate Match Analysis',
+                    analysisPlaceholder: 'Click the button to generate a fictional and exciting match analysis.',
+                    aiTeamFactTitle: 'Unique Football Fact',
+                    generateFactButton: 'Generate Fun Fact',
+                    factPlaceholder: 'Click the button to generate a unique fact about this team.',
+                    modalErrorTitle: 'Connection Error',
+                    modalApiMissingTitle: 'API Key Missing!',
+                    modalApiMissingMessage: 'Please enter your API key to make the app work. You can get it for free from RapidAPI.',
+                    modalErrorMessage: 'Sorry, we can\'t fetch the matches right now. There might be a network or API key issue.',
+                    modalFetchError: 'An error occurred while fetching data.',
+                    modalMatchDetailsError: 'An error occurred while fetching match details.',
+                    modalNoDetails: 'No details found for this match.',
+                    modalNoTeamDetails: 'No details found for this team.',
+                    modalTeamFetchError: 'An error occurred while fetching team data.',
+                    okButton: 'OK',
+                    matchStatus: 'Status: ',
+                    referee: 'Referee: ',
+                    venue: 'Venue: ',
+                    unknown: 'Unknown',
+                    noChannels: 'No broadcast channels found',
+                    channels: 'Broadcast Channels',
+                    lineups: 'Lineups and Coaches',
+                    coach: 'Coach:',
+                    starters: 'Starting XI:',
+                    substitutes: 'Substitutes:',
+                    noLineupInfo: 'No lineup information available.',
+                    noMatches: 'No matches found matching the search or filter.',
+                    vs: 'vs',
+                    country: 'Country:',
+                    stadiumInfo: 'Stadium Info:',
+                    stadiumName: 'Name:',
+                    stadiumCity: 'City:',
+                    stadiumCapacity: 'Capacity:',
+                    errorGenerating: 'Sorry, I couldn\'t generate the text right now. Please try again.',
+                    apiError: 'An error occurred while connecting to the AI. Please check your internet connection.',
+                    apiAuthError: 'Invalid API key. Please ensure your key is correct.'
+                }
+            };
+
+            const languageSelector = document.getElementById('languageSelector');
+            const html = document.querySelector('html');
+            const body = document.querySelector('body');
+            const searchInput = document.getElementById('searchInput');
+            const favoriteTeamInput = document.getElementById('favoriteTeam');
+            const competitionFilter = document.getElementById('competitionFilter');
+            const matchesContainer = document.getElementById('matchesContainer');
+            const scheduleView = document.getElementById('scheduleView');
+            const detailsView = document.getElementById('detailsView');
+            const teamDetailsView = document.getElementById('teamDetailsView');
+            const navButtons = document.querySelectorAll('.nav-button');
+            const backButtonFromMatch = document.getElementById('backButtonFromMatch');
+            const backButtonFromTeam = document.getElementById('backButtonFromTeam');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            const messageModal = document.getElementById('messageModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalMessage = document.getElementById('modalMessage');
+            const aiMatchAnalysisContent = document.getElementById('aiMatchAnalysisContent');
+            const generateMatchAnalysisBtn = document.getElementById('generateMatchAnalysisBtn');
+            const aiDetailsContent = document.getElementById('aiDetailsContent');
+            const generateFunFactBtn = document.getElementById('generateFunFactBtn');
+
+            // Function to update the page's language
+            function updateLanguage(lang) {
+                html.lang = lang;
+                html.dir = lang === 'ar' ? 'rtl' : 'ltr';
+                body.style.fontFamily = lang === 'ar' ? 'Tajawal, sans-serif' : 'sans-serif';
+                
+                document.querySelectorAll('[data-i18n]').forEach(element => {
+                    const key = element.dataset.i18n;
+                    if (translations[lang] && translations[lang][key]) {
+                        element.textContent = translations[lang][key];
+                    }
+                });
+                
+                document.querySelectorAll('[data-i18n-placeholder]').forEach(element => {
+                    const key = element.dataset.i18nPlaceholder;
+                    if (translations[lang] && translations[lang][key]) {
+                        element.placeholder = translations[lang][key];
+                    }
+                });
+                
+                populateCompetitionDropdowns(lang);
+            }
+
+            // Function to format the date to YYYY-MM-DD
+            function formatDate(date) {
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+            
+            // Function to display a custom message box instead of alert
+            function displayMessage(titleKey, messageKey) {
+                const lang = html.lang;
+                modalTitle.textContent = translations[lang][titleKey] || titleKey;
+                modalMessage.textContent = translations[lang][messageKey] || messageKey;
+                messageModal.classList.remove('hidden');
+            }
+
+            // API configuration
+            // PLEASE REPLACE THIS WITH YOUR OWN API KEY FROM RAPIDAPI
+            // يمكنك الحصول على مفتاح API الخاص بك مجانًا من الرابط التالي: https://rapidapi.com/api-sports/api/api-football/pricing
+            const API_KEY = 'f8009b7e75mshb13d9c53d3a88cdp1f162ejsnf857400b4e5b'; 
+            const API_HOST = 'api-football-v1.p.rapidapi.com';
+            const API_URL_FIXTURES = 'https://api-football-v1.p.rapidapi.com/v3/fixtures';
+            const API_URL_LINEUPS = 'https://api-football-v1.p.rapidapi.com/v3/fixtures/lineups';
+            const API_URL_BROADCASTS = 'https://api-football-v1.p.rapidapi.com/v3/fixtures/broadcasts';
+            const API_URL_TEAMS = 'https://api-football-v1.p.rapidapi.com/v3/teams';
+            
+            let allFetchedMatches = [];
+            let previousView = 'schedule';
+
+            // A list of hardcoded competition IDs and names
+            const hardcodedCompetitions = [
+                { id: 39, name: { ar: 'الدوري الإنجليزي الممتاز', en: 'Premier League' } },
+                { id: 140, name: { ar: 'الدوري الإسباني', en: 'La Liga' } },
+                { id: 88, name: { ar: 'الدوري الألماني', en: 'Bundesliga' } },
+                { id: 135, name: { ar: 'الدوري الإيطالي', en: 'Serie A' } },
+                { id: 2, name: { ar: 'دوري أبطال أوروبا', en: 'Champions League' } }
+            ];
+
+            // Function to fetch with exponential backoff for retries
+            async function fetchWithRetry(url, options, retries = 3) {
+                for (let i = 0; i < retries; i++) {
+                    try {
+                        const response = await fetch(url, options);
+                        if (response.ok) {
+                            return response;
+                        }
+                        if (response.status === 403) {
+                            throw new Error('403 Forbidden: API key is invalid or usage limits exceeded.');
+                        }
+                        throw new Error(`Non-ok response received: ${response.status} ${response.statusText}`);
+                    } catch (error) {
+                        console.error(`Attempt ${i + 1} failed:`, error);
+                        if (i === retries - 1) throw error;
+                        const delay = Math.pow(2, i) * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    }
+                }
+            }
+            
+            // Function to populate the dropdowns
+            function populateCompetitionDropdowns(lang) {
+                competitionFilter.innerHTML = `<option value="" data-i18n="allCompetitions">${translations[lang].allCompetitions}</option>`;
+                
+                hardcodedCompetitions.forEach(comp => {
+                    const option = document.createElement('option');
+                    option.value = comp.id;
+                    option.textContent = comp.name[lang] || comp.name.en;
+                    competitionFilter.appendChild(option);
+                });
+            }
+
+            // Function to fetch matches from the API for a specific date
+            async function fetchMatches(date) {
+                if (!API_KEY) {
+                    displayMessage('modalApiMissingTitle', 'modalApiMissingMessage');
+                    matchesContainer.innerHTML = '';
+                    return;
+                }
+                
+                // Display loading spinner
+                matchesContainer.innerHTML = `<div class="spinner"></div>`;
+                
+                const apiUrl = `${API_URL_FIXTURES}?date=${date}`;
+                
+                try {
+                    const response = await fetchWithRetry(apiUrl, {
+                        method: 'GET',
+                        headers: {
+                            'x-rapidapi-host': API_HOST,
+                            'x-rapidapi-key': API_KEY
+                        }
+                    });
+
+                    const data = await response.json();
+                    
+                    if (data.response && data.response.length > 0) {
+                        allFetchedMatches = data.response;
+                    } else {
+                        allFetchedMatches = [];
+                    }
+                    
+                    // Apply filters and display
+                    applyFiltersAndDisplay();
+                } catch (error) {
+                    console.error('Error fetching data:', error);
+                     if (error.message.includes('403 Forbidden')) {
+                        displayMessage('modalErrorTitle', 'apiAuthError');
+                    } else {
+                        displayMessage('modalErrorTitle', 'modalErrorMessage');
+                    }
+                    matchesContainer.innerHTML = `<div class="text-center text-red-500 py-4">${translations[html.lang].modalFetchError}</div>`;
+                }
+            }
+
+            // Function to apply filters and display the matches
+            function applyFiltersAndDisplay() {
+                const searchTerm = searchInput.value.toLowerCase().trim();
+                const selectedCompetitionId = competitionFilter.value ? parseInt(competitionFilter.value) : null;
+                const favoriteTeamName = favoriteTeamInput.value.toLowerCase().trim();
+                
+                const filteredMatches = allFetchedMatches.filter(match => {
+                    const homeTeamName = match.teams.home.name ? match.teams.home.name.toLowerCase() : '';
+                    const awayTeamName = match.teams.away.name ? match.teams.away.name.toLowerCase() : '';
+                    const competitionId = match.league.id ? match.league.id : null;
+
+                    const teamMatchesSearch = homeTeamName.includes(searchTerm) || awayTeamName.includes(searchTerm);
+                    const competitionMatchesFilter = selectedCompetitionId === null || competitionId === selectedCompetitionId;
+
+                    return teamMatchesSearch && competitionMatchesFilter;
+                });
+                displayMatches(filteredMatches, favoriteTeamName);
+            }
+
+            // Function to generate logo HTML with a fallback image
+            function getLogoHtml(logoUrl, teamName, sizeClass = 'team-logo') {
+                const placeholderUrl = `https://placehold.co/96x96/e5e7eb/6b7280?text=Logo`;
+                const fallbackLogoUrl = `https://placehold.co/128x128/e5e7eb/6b7280?text=Logo`;
+                const currentPlaceholder = sizeClass === 'team-logo' ? placeholderUrl : fallbackLogoUrl;
+
+                const logoSrc = logoUrl || currentPlaceholder;
+                const onerrorHandler = `this.onerror=null;this.src='${currentPlaceholder}';`;
+                
+                return `<img src="${logoSrc}" alt="${teamName}" class="${sizeClass}" onerror="${onerrorHandler}">`;
+            }
+
+            // Function to display matches as cards
+            function displayMatches(matches, favoriteTeamName) {
+                matchesContainer.innerHTML = ''; // Clear previous content
+                if (matches && matches.length > 0) {
+                    matches.forEach(match => {
+                        const matchCard = document.createElement('div');
+                        matchCard.classList.add('match-card', 'bg-gray-50', 'p-4', 'rounded-2xl', 'shadow-md');
+                        matchCard.dataset.fixtureId = match.fixture.id; // Store fixture ID
+                        
+                        const homeTeamName = match.teams.home.name;
+                        const awayTeamName = match.teams.away.name;
+                        const homeTeamLogo = match.teams.home.logo;
+                        const awayTeamLogo = match.teams.away.logo;
+                        const homeTeamId = match.teams.home.id;
+                        const awayTeamId = match.teams.away.id;
+                        
+                        const matchTime = new Date(match.fixture.date).toLocaleTimeString(html.lang, {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            timeZone: 'Africa/Casablanca'
+                        });
+                        const competitionName = hardcodedCompetitions.find(c => c.id === match.league.id)?.name[html.lang] || match.league.name;
+                        
+                        // Check if the match involves the favorite team
+                        if (favoriteTeamName && (homeTeamName.toLowerCase().includes(favoriteTeamName) || awayTeamName.toLowerCase().includes(favoriteTeamName))) {
+                            matchCard.classList.add('favorite-match');
+                        }
+
+                        matchCard.innerHTML = `
+                            <div class="flex items-center justify-between">
+                                <!-- Home Team -->
+                                <div class="flex flex-col items-center flex-1 text-center">
+                                    ${getLogoHtml(homeTeamLogo, homeTeamName)}
+                                    <span class="font-bold text-gray-800 cursor-pointer" data-team-id="${homeTeamId}">${homeTeamName}</span>
+                                </div>
+                                <!-- Match Details -->
+                                <div class="flex flex-col items-center mx-4 flex-none match-info-center">
+                                    <i class="fas fa-futbol text-2xl text-gray-500 mb-1"></i>
+                                    <span class="match-time">${matchTime}</span>
+                                    <span class="competition-name mt-1">${competitionName}</span>
+                                </div>
+                                <!-- Away Team -->
+                                <div class="flex flex-col items-center flex-1 text-center">
+                                    ${getLogoHtml(awayTeamLogo, awayTeamName)}
+                                    <span class="font-bold text-gray-800 cursor-pointer" data-team-id="${awayTeamId}">${awayTeamName}</span>
+                                </div>
+                            </div>
+                        `;
+                        matchesContainer.appendChild(matchCard);
+                    });
+                } else {
+                    matchesContainer.innerHTML = `
+                        <div class="text-center text-gray-500 py-4">${translations[html.lang].noMatches}</div>
+                    `;
+                }
+            }
+
+            // Function to set the active button
+            function setActiveButton(buttonId) {
+                navButtons.forEach(button => button.classList.remove('active', 'bg-blue-500', 'text-white'));
+                navButtons.forEach(button => button.classList.add('bg-gray-100', 'text-gray-700'));
+                
+                const activeBtn = document.getElementById(buttonId);
+                activeBtn.classList.add('active', 'bg-blue-500', 'text-white');
+                activeBtn.classList.remove('bg-gray-100', 'text-gray-700');
+            }
+            
+            // Function to generate a match analysis using an LLM
+            async function generateMatchAnalysis(homeTeam, awayTeam, competition) {
+                aiMatchAnalysisContent.innerHTML = `<div class="spinner"></div>`; // Show spinner
+                
+                const lang = html.lang;
+                const prompt = lang === 'ar' ? 
+                    `اكتب تحليلاً خيالياً ومثيراً للمباراة القادمة بين فريق ${homeTeam} وفريق ${awayTeam} في بطولة ${competition}. يجب أن يكون التحليل إبداعياً، لا يتجاوز 60 كلمة، ويركز على سيناريو المباراة المثالي دون ذكر معلومات حقيقية أو إحصاءات.` :
+                    `Write a fictional and exciting analysis for the upcoming match between ${homeTeam} and ${awayTeam} in the ${competition} tournament. The analysis should be creative, not exceed 60 words, and focus on an ideal match scenario without mentioning real facts or stats.`;
+
+                const chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
+                const payload = { contents: chatHistory };
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                try {
+                    const response = await fetchWithRetry(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    const result = await response.json();
+                    if (result.candidates && result.candidates.length > 0 && result.candidates[0].content) {
+                        const text = result.candidates[0].content.parts[0].text;
+                        aiMatchAnalysisContent.innerHTML = `<p>${text}</p>`;
+                    } else {
+                        aiMatchAnalysisContent.innerHTML = `<p class="text-red-500">${translations[lang].errorGenerating}</p>`;
+                    }
+                } catch (error) {
+                    console.error('Error generating match analysis:', error);
+                    aiMatchAnalysisContent.innerHTML = `<p class="text-red-500">${translations[lang].apiError}</p>`;
+                }
+            }
+
+
+            // Function to fetch and display match details
+            async function showMatchDetails(fixtureId) {
+                if (!API_KEY) {
+                    displayMessage('modalApiMissingTitle', 'modalApiMissingMessage');
+                    return;
+                }
+                
+                // Show details view and hide schedule view
+                previousView = 'schedule';
+                scheduleView.classList.add('hidden');
+                teamDetailsView.classList.add('hidden');
+                detailsView.classList.remove('hidden');
+                
+                const detailsContent = document.getElementById('detailsContent');
+                detailsContent.innerHTML = `<div class="spinner"></div>`; // Show spinner
+                aiMatchAnalysisContent.innerHTML = `<p data-i18n="analysisPlaceholder">${translations[html.lang].analysisPlaceholder}</p>`;
+                
+                // Fetch the main fixture data first
+                const fixtureUrl = `${API_URL_FIXTURES}?id=${fixtureId}`;
+                let match = null;
+                try {
+                    const fixtureResponse = await fetchWithRetry(fixtureUrl, { 
+                        headers: { 'x-rapidapi-host': API_HOST, 'x-rapidapi-key': API_KEY }
+                    });
+                    const fixtureData = await fixtureResponse.json();
+                    match = fixtureData.response[0];
+                } catch (error) {
+                    console.error('Error fetching main fixture data:', error);
+                    detailsContent.innerHTML = `<div class="text-center text-red-500 py-4">${translations[html.lang].modalMatchDetailsError}</div>`;
+                    return;
+                }
+
+                // If fixture data is not found, show an error and return
+                if (!match) {
+                    detailsContent.innerHTML = `<div class="text-center text-red-500 py-4">${translations[html.lang].modalNoDetails}</div>`;
+                    return;
+                }
+
+                // Now, fetch optional data (lineups and broadcasts) separately and handle potential errors
+                let lineups = [];
+                try {
+                    const lineupsUrl = `${API_URL_LINEUPS}?fixture=${fixtureId}`;
+                    const lineupsResponse = await fetchWithRetry(lineupsUrl, { 
+                        headers: { 'x-rapidapi-host': API_HOST, 'x-rapidapi-key': API_KEY }
+                    });
+                    const lineupsData = await lineupsResponse.json();
+                    if (lineupsData.response && lineupsData.response.length > 0) {
+                         lineups = lineupsData.response;
+                    }
+                } catch (error) {
+                    console.warn('Could not fetch lineups, data may not be available.', error);
+                    lineups = []; // Set to empty array to handle gracefully
+                }
+
+                let broadcasts = [];
+                try {
+                    const broadcastsUrl = `${API_URL_BROADCASTS}?fixture=${fixtureId}`;
+                    const broadcastsResponse = await fetchWithRetry(broadcastsUrl, {
+                        headers: { 'x-rapidapi-host': API_HOST, 'x-rapidapi-key': API_KEY }
+                    });
+                    const broadcastsData = await broadcastsResponse.json();
+                    if (broadcastsData.response && broadcastsData.response.length > 0) {
+                        broadcasts = broadcastsData.response;
+                    }
+                } catch (error) {
+                    console.warn('Could not fetch broadcasts, data may not be available.', error);
+                    broadcasts = []; // Set to empty array to handle gracefully
+                }
+
+                // Display details
+                const detailsCompetitionName = document.getElementById('detailsCompetitionName');
+                const detailsTeams = document.getElementById('detailsTeams');
+                const detailsMatchStatus = document.getElementById('detailsMatchStatus');
+                const lang = html.lang;
+
+                const competitionName = hardcodedCompetitions.find(c => c.id === match.league.id)?.name[lang] || match.league.name;
+
+                detailsCompetitionName.textContent = competitionName;
+                
+                detailsTeams.innerHTML = `
+                    <div class="flex flex-col items-center flex-1">
+                        ${getLogoHtml(match.teams.home.logo, match.teams.home.name, 'team-logo-lg')}
+                        <span class="font-bold text-gray-800 cursor-pointer" data-team-id="${match.teams.home.id}">${match.teams.home.name}</span>
+                    </div>
+                    <div class="flex flex-col items-center mx-4">
+                        <span class="text-3xl font-bold text-gray-500">
+                            ${match.goals.home !== null ? `${match.goals.home} - ${match.goals.away}` : translations[lang].vs}
+                        </span>
+                        <span class="text-lg text-gray-500 mt-2">${new Date(match.fixture.date).toLocaleTimeString(lang, { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit' })}</span>
+                    </div>
+                    <div class="flex flex-col items-center flex-1">
+                        ${getLogoHtml(match.teams.away.logo, match.teams.away.name, 'team-logo-lg')}
+                        <span class="font-bold text-gray-800 cursor-pointer" data-team-id="${match.teams.away.id}">${match.teams.away.name}</span>
+                    </div>
+                `;
+
+                detailsMatchStatus.innerHTML = `
+                    <span><i class="fas fa-info-circle ml-1"></i> ${translations[lang].matchStatus} ${match.fixture.status.long}</span>
+                    <span class="mx-4">|</span>
+                    <span><i class="fas fa-gavel ml-1"></i> ${translations[lang].referee} ${match.fixture.referee || translations[lang].unknown}</span>
+                    <span class="mx-4">|</span>
+                    <span><i class="fas fa-map-marker-alt ml-1"></i> ${translations[lang].venue} ${match.fixture.venue.name || translations[lang].unknown}</span>
+                `;
+
+                detailsContent.innerHTML = `
+                    <div class="bg-gray-100 p-4 rounded-xl shadow-inner mb-4">
+                        <h3 class="text-xl font-bold text-gray-800 mb-2">${translations[lang].channels}</h3>
+                        <ul class="list-disc list-inside text-gray-700">
+                            ${broadcasts.length > 0 ? broadcasts.map(b => `<li>${b.channel}</li>`).join('') : `<li>${translations[lang].noChannels}</li>`}
+                        </ul>
+                    </div>
+                    
+                    <div class="bg-gray-100 p-4 rounded-xl shadow-inner mb-4">
+                        <h3 class="text-xl font-bold text-gray-800 mb-2">${translations[lang].lineups}</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            ${lineups.length > 0 ? lineups.map(l => `
+                                <div>
+                                    <h4 class="text-lg font-semibold text-blue-600 mb-2 cursor-pointer" data-team-id="${l.team.id}">${l.team.name}</h4>
+                                    <p class="text-sm text-gray-600 mb-2"><strong><i class="fas fa-user-tie ml-1"></i> ${translations[lang].coach}</strong> ${l.coach.name}</p>
+                                    <div class="bg-white p-3 rounded-lg shadow-sm">
+                                        <p class="text-md font-bold mb-1">${translations[lang].starters}</p>
+                                        <ul class="text-sm text-gray-700">
+                                            ${l.startXI.map(p => `<li>${p.player.name}</li>`).join('')}
+                                        </ul>
+                                        <p class="text-md font-bold mt-3 mb-1">${translations[lang].substitutes}</p>
+                                        <ul class="text-sm text-gray-700">
+                                            ${l.substitutes.map(p => `<li>${p.player.name}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                </div>
+                            `).join('') : `<div class="col-span-2 text-center text-gray-500">${translations[lang].noLineupInfo}</div>`}
+                        </div>
+                    </div>
+                `;
+                // Add event listener for the new AI button
+                generateMatchAnalysisBtn.onclick = () => generateMatchAnalysis(match.teams.home.name, match.teams.away.name, match.league.name);
+            }
+
+            // Function to generate a fun fact using an LLM
+            async function generateFunFact(teamName, country, stadium) {
+                aiDetailsContent.innerHTML = `<div class="spinner"></div>`; // Show spinner
+                
+                const lang = html.lang;
+                const prompt = lang === 'ar' ?
+                    `اكتب حقيقة خيالية ومثيرة للاهتمام، أو قصة قصيرة عن نادي كرة القدم "${teamName}" من "${country}"، الذي يلعب في ملعب "${stadium}". يجب أن تكون القصة إبداعية، لا تزيد عن 50 كلمة، ولا تذكر أي معلومات حقيقية أو تاريخية.` :
+                    `Write an interesting and fictional fact, or a short story about the football club "${teamName}" from "${country}", which plays at the "${stadium}" stadium. The story should be creative, not exceed 50 words, and not mention any real facts or history.`;
+                
+                const chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
+                const payload = { contents: chatHistory };
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                try {
+                    const response = await fetchWithRetry(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    const result = await response.json();
+                    if (result.candidates && result.candidates.length > 0 && result.candidates[0].content) {
+                        const text = result.candidates[0].content.parts[0].text;
+                        aiDetailsContent.innerHTML = `<p>${text}</p>`;
+                    } else {
+                        aiDetailsContent.innerHTML = `<p class="text-red-500">${translations[lang].errorGenerating}</p>`;
+                    }
+                } catch (error) {
+                    console.error('Error generating fun fact:', error);
+                    aiDetailsContent.innerHTML = `<p class="text-red-500">${translations[lang].apiError}</p>`;
+                }
+            }
+
+            // Function to fetch and display team details
+            async function showTeamDetails(teamId) {
+                if (!API_KEY) {
+                    displayMessage('modalApiMissingTitle', 'modalApiMissingMessage');
+                    return;
+                }
+                
+                // Determine the previous view before hiding it
+                if (!scheduleView.classList.contains('hidden')) {
+                    previousView = 'schedule';
+                } else if (!detailsView.classList.contains('hidden')) {
+                    previousView = 'matchDetails';
+                }
+
+                // Hide other views and show team details view
+                scheduleView.classList.add('hidden');
+                detailsView.classList.add('hidden');
+                teamDetailsView.classList.remove('hidden');
+
+                const teamDetailsHeader = document.getElementById('teamDetailsHeader');
+                const teamDetailsCountry = document.getElementById('teamDetailsCountry');
+                const teamDetailsContent = document.getElementById('teamDetailsContent');
+                teamDetailsContent.innerHTML = `<div class="spinner"></div>`;
+
+                // Clear previous AI content
+                aiDetailsContent.innerHTML = `<p data-i18n="factPlaceholder">${translations[html.lang].factPlaceholder}</p>`;
+
+                const teamUrl = `${API_URL_TEAMS}?id=${teamId}`;
+                const lang = html.lang;
+                try {
+                    const response = await fetchWithRetry(teamUrl, {
+                        headers: { 'x-rapidapi-host': API_HOST, 'x-rapidapi-key': API_KEY }
+                    });
+                    const data = await response.json();
+                    const team = data.response[0];
+                    
+                    if (team) {
+                        teamDetailsHeader.innerHTML = `
+                            ${getLogoHtml(team.team.logo, team.team.name, 'team-logo-lg')}
+                            <h2 class="text-3xl font-bold text-gray-800 mt-4">${team.team.name}</h2>
+                        `;
+                        teamDetailsCountry.innerHTML = `
+                            <p>${translations[lang].country} <span class="font-semibold text-gray-700">${team.team.country}</span></p>
+                        `;
+                        teamDetailsContent.innerHTML = `
+                            <p class="text-lg font-bold text-gray-800 mb-2">${translations[lang].stadiumInfo}</p>
+                            <p class="text-gray-700">${translations[lang].stadiumName} <span class="font-semibold">${team.venue.name}</span></p>
+                            <p class="text-gray-700">${translations[lang].stadiumCity} <span class="font-semibold">${team.venue.city}</span></p>
+                            <p class="text-gray-700">${translations[lang].stadiumCapacity} <span class="font-semibold">${team.venue.capacity}</span></p>
+                        `;
+                        
+                        // Add event listener for the AI button
+                        generateFunFactBtn.onclick = () => generateFunFact(team.team.name, team.team.country, team.venue.name);
+
+                    } else {
+                        teamDetailsContent.innerHTML = `<div class="text-center text-red-500 py-4">${translations[lang].modalNoTeamDetails}</div>`;
+                    }
+                } catch (error) {
+                    console.error('Error fetching team details:', error);
+                    teamDetailsContent.innerHTML = `<div class="text-center text-red-500 py-4">${translations[lang].modalTeamFetchError}</div>`;
+                }
+            }
+            
+            // Event listeners
+            languageSelector.addEventListener('change', (e) => {
+                updateLanguage(e.target.value);
+                // Also re-display matches and details to ensure translated content is loaded
+                if (!scheduleView.classList.contains('hidden')) {
+                     applyFiltersAndDisplay();
+                } else if (!detailsView.classList.contains('hidden')) {
+                     const fixtureId = detailsView.querySelector('[data-fixture-id]')?.dataset.fixtureId;
+                     if (fixtureId) showMatchDetails(fixtureId);
+                } else if (!teamDetailsView.classList.contains('hidden')) {
+                     const teamId = teamDetailsView.querySelector('[data-team-id]')?.dataset.teamId;
+                     if (teamId) showTeamDetails(teamId);
+                }
+            });
+            document.getElementById('prevDay').addEventListener('click', () => {
+                const yesterday = new Date();
+                yesterday.setDate(yesterday.getDate() - 1);
+                fetchMatches(formatDate(yesterday));
+                setActiveButton('prevDay');
+            });
+            document.getElementById('currentDay').addEventListener('click', () => {
+                const today = new Date();
+                fetchMatches(formatDate(today));
+                setActiveButton('currentDay');
+            });
+            document.getElementById('nextDay').addEventListener('click', () => {
+                const tomorrow = new Date();
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                fetchMatches(formatDate(tomorrow));
+                setActiveButton('nextDay');
+            });
+
+            searchInput.addEventListener('keyup', applyFiltersAndDisplay);
+            competitionFilter.addEventListener('change', applyFiltersAndDisplay);
+            favoriteTeamInput.addEventListener('keyup', (e) => {
+                localStorage.setItem('favoriteTeamName', e.target.value);
+                applyFiltersAndDisplay(); 
+            });
+
+            matchesContainer.addEventListener('click', (e) => {
+                const card = e.target.closest('.match-card');
+                if (card) {
+                    const fixtureId = card.dataset.fixtureId;
+                    showMatchDetails(fixtureId);
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                const teamElement = e.target.closest('[data-team-id]');
+                if (teamElement) {
+                    const teamId = teamElement.dataset.teamId;
+                    showTeamDetails(teamId);
+                }
+            });
+
+            backButtonFromMatch.addEventListener('click', () => {
+                detailsView.classList.add('hidden');
+                scheduleView.classList.remove('hidden');
+            });
+            backButtonFromTeam.addEventListener('click', () => {
+                teamDetailsView.classList.add('hidden');
+                if (previousView === 'matchDetails') {
+                    detailsView.classList.remove('hidden');
+                } else {
+                    scheduleView.classList.remove('hidden');
+                }
+            });
+
+            closeModalBtn.addEventListener('click', () => {
+                messageModal.classList.add('hidden');
+            });
+
+            const savedFavoriteTeamName = localStorage.getItem('favoriteTeamName');
+            if (savedFavoriteTeamName) {
+                favoriteTeamInput.value = savedFavoriteTeamName;
+            }
+
+            // Initial setup
+            updateLanguage('ar'); // Set initial language to Arabic
+            fetchMatches(formatDate(new Date()));
+        });
+    </script>
+</body>
+</html>
